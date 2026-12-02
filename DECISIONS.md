@@ -14,10 +14,15 @@ change), **working default** (accepted for now, easy to change), **open**.
 | 2 | The model mask is a raster file, and its cells are the grid. | It ties cells directly to the covariate stack. | decided |
 | 2a | The mask is fixed: the maximal extent of the project, with every resource masked and aligned to it. | Cell IDs are then stable, so they can be stored and used directly without checking for a changing grid. | decided |
 | 3 | Novelty is measured with MESS and SHAPE (Velazco et al.), shown side by side. SHAPE ranks; MESS < 0 flags "outside the observed range of at least one covariate". | MESS cannot see unusual combinations of covariates that are each in range; SHAPE can. | decided |
-| 4 | A coarse record is scored cell by cell within its polygon, then summarised (max, mean, range). | The spread inside a polygon is the point: a polygon with one very novel cell and many ordinary ones is different from a uniformly ordinary one. | decided |
+| 4 | A coarse record is scored cell by cell over its unit's candidate cells, then summarised (max, weighted mean, range). | The spread inside a polygon is the point: a polygon with one very novel cell and many ordinary ones is different from a uniformly ordinary one. | decided |
 | 5 | Scores are recomputed whenever a site is located. A "next best" ranking that down-weights similar candidates is planned. | Each located site changes the novelty of every other candidate; without this, effort goes to adjacent parishes that are all novel in the same way. | recompute: built; next best: not built |
 | 5a | The modeller chooses which covariates feed the scores. | Not every covariate in a data pack belongs in the model. | built |
-| 6 | Coarse records are joined to admin polygons by name. | Simplest start. Facility names often will not match, so they may need a lookup with a point and radius. | assumed; open for facilities |
+| 6 | Approximate locations are polygons, converted once to a candidate table (`unit_id`, `cell_id`, `weight`). Units can overlap, and records point to a unit by id. Where only names exist, they are matched to units; unknown or ambiguous names are reported, never guessed. | Matching by name silently merged two polygons that shared a name, and the polygon layer would be re-read on every score. A table is many-to-many, so a facility catchment inside a parish works, and it makes the overlap rule explicit. | decided; built |
+| 6a | Weight = the share of the polygon's area in each cell (uniform within the polygon), normalised over mask cells. | The best we can say without more information is that the sample is equally likely anywhere in the polygon. Habitat could refine it later. | decided; built |
+| 6b | A unit whose polygon covers exactly one mask cell has its records located at that cell automatically, and they join the reference set. | Nothing is left to resolve; asking an entomologist to click the only possible cell wastes their time. An entomologist's own mark still takes precedence. | decided; built |
+| 6c | The model grid is drawn only for the cells in view, and only when that is a manageable number. | Drawing every cell of a real study area would swamp the browser (about 18 MB for 90,000 cells). | decided; built |
+| 6d | **Circumspect use of priors on probable location.** Candidate weights start as the area share of the polygon (uniform within it). A prior on where a sample probably came from (land cover, dwellings, accessibility) is a single per-area layer, built from independent information and never from the niche covariates. It is invoked only if, on records whose location we know, it gives the known cell more probability on average (a higher log score) than a uniform prior does, judged on records not used to build it. Otherwise weights stay uniform within the polygon. Layers are not added because they seem plausible. | Novelty is highest where the species, and the sampling, is least likely: a summit is almost certainly novel and almost certainly not where the sample came from. A prior can correct that, but each one is another assumption, so it must earn its place. A prior fitted from the niche covariates would be circular: it would rate unfamiliar conditions as unlikely, which discounts exactly the novelty we are looking for. | agreed in principle; not built |
+| 6e | With a prior in place, ranking is by expected novelty (the weighted mean), with the best cell kept as a diagnostic, and the ranking under a uniform prior is shown alongside for sensitivity. | The best cell ignores the weights, so it rewards improbable cells. Records that would expand the niche most may have a small prior chance, so the user should be able to see which locations depend on the prior. | agreed in principle; not built |
 
 ## Two people, one app
 
@@ -47,6 +52,7 @@ change), **working default** (accepted for now, easy to change), **open**.
 | # | Decision | Reason | Status |
 |---|---|---|---|
 | 17 | Prototype on simulated data first. | No private data needed to run the repo end to end. The simulation is biased so some units have conditions no located site shares, giving the ranking something to find. | decided |
+| 18 | Real data stays outside the repo and on the machine it is held on, under its data-sharing agreement. It is checked and run locally; what comes back to the developer is a report of counts and summaries, never coordinates, record ids, place names or unit ids. Counts below 5 are shown as "<5" by default. | The Uganda data is under a strict data-sharing agreement. Whether it may be processed in a cloud session is a question for the agreement, so it is not attached to one. The report is built so that it cannot carry identifying detail, and a test checks that. | decided; built |
 
 ## What building taught us
 
@@ -56,6 +62,8 @@ change), **working default** (accepted for now, easy to change), **open**.
 
 ## Not yet decided
 
-See "Open questions" in [DESIGN.md](DESIGN.md): facility names,
+The ranking: a unit is currently ranked by its best candidate cell. That ignores how likely the cell is, so it favours improbable cells (decision 6e), and it favours large polygons (a district will outrank a village; nested levels make that worse). The size effect is noted, not yet addressed.
+
+See "Open questions" in [DESIGN.md](DESIGN.md): facilities that are only a point and a radius,
 covariate subset, whether records from one unit and date are one site, acceptable
 precision, and what changes if the model is not niche-based.
