@@ -1,37 +1,36 @@
-# Convert approximate locations (polygon layers) to the candidate-cell files the app reads.
+# Prepare your own data for the app. Edit the settings, then run from the repo root:
 #
-# Edit the settings below, then run from the repo root:  Rscript data-raw/build_candidates.R
+#   Rscript data-raw/build_candidates.R        (or source() it in RStudio)
 #
-# Writes into `out_dir`:
-#   candidates.csv  unit_id, cell_id, weight   which mask cells each unit could be in, and how likely
-#   units.csv       unit_id, unit_name, layer, n_cells, mask_share
-#   admin.gpkg      the unit outlines, with unit_id, for drawing on the map
+# You bring: a folder holding covariates.tif (the mask) and records.csv, and one or more
+# layers of approximate locations (parishes, facility catchments, villages, ...).
+# This writes three files into that same folder, for the app to read:
 #
-# Rules (see DESIGN.md, "Converting polygons to cells"):
-#  - weight = the share of the polygon's area that falls in the cell, i.e. uniform within
-#    the polygon, normalised over mask cells so each unit sums to 1;
-#  - layers may overlap (a facility catchment inside a parish); a cell can belong to many units;
-#  - `prefix` makes ids unique across layers ("parish:7", "facility:7");
-#  - units that cannot be converted properly are printed, never dropped silently.
-# Records then point at a unit with `unit_id` in records.csv (or, where only names are
-# available, with admin_name, optionally with unit_layer to separate same-named units).
+#   candidates.csv        which mask cells each location could be in, and how likely
+#   units.csv             one row per location: id, name, layer, cell count, share inside the mask
+#   location_units.gpkg   the location outlines, for drawing on the map
+#
+# A layer can be polygons, or points that each have a size (a radius); see the top of
+# R/prepare_data.R for the settings. Weights are uniform within a polygon or disc (DESIGN.md,
+# "Converting polygons to cells"). Anything that cannot be converted is printed, never
+# dropped silently.
 
 suppressPackageStartupMessages({library(terra); library(sf)})
-source("R/candidates.R")
+for (f in c("candidates", "prepare_data")) source(file.path("R", paste0(f, ".R")))
 
-if (!exists("mask_path")) mask_path <- "data/covariates.tif"   # the fixed project mask
-if (!exists("out_dir"))   out_dir   <- "data"
-if (!exists("layers")) {
-  layers <- list(
-    list(file = "path/to/parishes.gpkg",            id_col = "PARISH_ID", name_col = "PARISH_NAME",   prefix = "parish"),
-    list(file = "path/to/facility_catchments.gpkg", id_col = "FAC_ID",    name_col = "FACILITY_NAME", prefix = "facility")
-  )
-}
-missing <- Filter(function(l) !file.exists(l$file), layers)
-if (length(missing)) stop("Edit `layers` in data-raw/build_candidates.R first. Not found: ",
-                          paste(vapply(missing, `[[`, "", "file"), collapse = ", "), call. = FALSE)
+# ---- settings -----------------------------------------------------------------------
+data_dir <- "path/to/your/data"        # outside the repo: holds covariates.tif and records.csv
+layers <- list(
+  # polygons from a vector file
+  list(file = "path/to/parishes.gpkg", id_col = "PARISH_ID", name_col = "PARISH_NAME", prefix = "parish"),
+  # points from a vector file, each with a catchment radius in a column
+  list(file = "path/to/facilities.gpkg", id_col = "FAC_ID", name_col = "FACILITY_NAME", prefix = "facility",
+       radius_col = "CATCHMENT_KM", radius_unit = "km"),
+  # points in a csv (lon, lat columns), one radius for the whole layer
+  list(file = "path/to/villages.csv", id_col = "village_id", name_col = "village", prefix = "village",
+       lon_col = "lon", lat_col = "lat", radius = 2, radius_unit = "km")
+)
 
-mask <- rast(mask_path)
-polys <- lapply(layers, function(l) list(polygons = st_read(l$file, quiet = TRUE),
-                                         id_col = l$id_col, name_col = l$name_col, prefix = l$prefix))
-write_candidate_files(polys, mask, out_dir)
+# ---- run ------------------------------------------------------------------------------
+if (!dir.exists(data_dir)) stop("Edit `data_dir` and `layers` in data-raw/build_candidates.R first.", call. = FALSE)
+prepare_data(data_dir, layers)

@@ -173,7 +173,7 @@ check_candidates <- function(candidates, units, covs) {
 #' Convert polygon layers and write the files the app reads.
 #'
 #' `layers`: list of list(polygons = <sf>, id_col, name_col, prefix). `mask`: SpatRaster.
-#' Writes candidates.csv, units.csv and admin.gpkg (unit outlines for the map, with a
+#' Writes candidates.csv, units.csv and location_units.gpkg (unit outlines for the map, with a
 #' unit_id column) into `dir`. Returns the report of units that could not be converted
 #' properly, which is also printed.
 write_candidate_files <- function(layers, mask, dir = "data") {
@@ -188,7 +188,7 @@ write_candidate_files <- function(layers, mask, dir = "data") {
   dir.create(dir, showWarnings = FALSE, recursive = TRUE)
   utils::write.csv(out$candidates, file.path(dir, "candidates.csv"), row.names = FALSE)
   utils::write.csv(out$units, file.path(dir, "units.csv"), row.names = FALSE, na = "")
-  sf::st_write(outlines, file.path(dir, "admin.gpkg"), delete_dsn = TRUE, quiet = TRUE)
+  sf::st_write(outlines, file.path(dir, "location_units.gpkg"), delete_dsn = TRUE, quiet = TRUE)
   message(sprintf("Wrote %d candidate rows for %d units to %s/", nrow(out$candidates), nrow(out$units), dir))
   if (nrow(out$report)) {
     message("Units that need attention:")

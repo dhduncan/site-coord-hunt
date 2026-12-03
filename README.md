@@ -40,14 +40,52 @@ source("data-raw/simulate_data.R")  # once; writes simulated data/ files
 shiny::runApp()
 ```
 
-To use real data you need the fixed mask (`covariates.tif`), your records, and your
-polygon layers converted to cells. Edit and run `data-raw/build_candidates.R` to write
-`candidates.csv`, `units.csv` and `admin.gpkg` (the units' outlines); then put those
-with `covariates.tif` and `records.csv` in a folder (formats in DESIGN.md) and run
-`options(sch.data_dir = "path/to/folder"); shiny::runApp()`.
+## Use your own data
+
+Keep real data in a folder **outside the repo** (see "Checking real data first"). The app
+works on a few ideas, defined here:
+
+- **Mask** (`covariates.tif`): the raster that fixes the study area and the model grid. Its
+  cells are what a record can finally be located in.
+- **Location unit**: a coarse place a record is attributed to: a parish, a district, a
+  village, a health facility's catchment. Every unit has an id, and units may overlap.
+- **Candidate cells**: the mask cells a unit could be in, each with a weight, the chance the
+  true location is in that cell. With no other information, that chance is the share of the
+  unit's area that falls in the cell.
+
+**You provide**, in one folder:
+
+1. `covariates.tif`, the mask.
+2. `records.csv`, with a `unit_id` for each record (or, where you only have names, `admin_name`, and
+   `unit_layer` if the same name occurs in more than one layer). Formats are in DESIGN.md. Dates may be a full date,
+   a month (`2019-04`), a year (`2019`) or blank.
+3. Your layers of location units, in whatever form you have them:
+   - **polygons**: any vector file (GeoPackage, shapefile, GeoJSON);
+   - **points with a size**: a vector file or a csv with longitude and latitude, plus a
+     radius (a column, or one value for the whole layer, in metres or km). Each point becomes
+     a disc of that radius, so a facility with a catchment radius, or a village with a
+     nominal size, works like any other unit.
+
+**The repo makes** three more files in that folder, for the app to read:
+
+| File | What it is |
+|---|---|
+| `candidates.csv` | each unit's candidate cells and their weights |
+| `units.csv` | one row per unit: id, name, layer, how many cells, how much of it lies inside the mask |
+| `location_units.gpkg` | the unit outlines, drawn on the map (nothing is scored from it) |
+
+To make them, edit the settings in `data-raw/build_candidates.R` (your folder and one entry
+per layer; the file has an example of each kind) and run it from the repo root. It
+refuses to write into the repo's own `data/` folder, which holds the simulated demo. It
+prints any unit that could not be converted (no cells inside the mask, mostly outside it) and
+how many records matched a unit, as counts only. Then run
+
+```r
+options(sch.data_dir = "path/to/folder"); shiny::runApp()
+```
+
 Geolocations are appended to `corrections.csv` and flags to `flags.csv` in that folder;
-the original `records.csv` is never modified. Dates in `records.csv` may be a full date,
-a month (`2019-04`), a year (`2019`) or blank.
+the original `records.csv` is never modified.
 
 ## Checking real data first
 
@@ -74,6 +112,7 @@ it. `details = TRUE` shows full error messages in your own console; do not share
 Rscript tests/test_dates.R
 Rscript tests/test_check_inputs.R
 Rscript tests/test_candidates.R
+Rscript tests/test_prepare_data.R
 Rscript tests/test_scoring.R
 Rscript tests/test_data_io.R
 ```
@@ -88,8 +127,8 @@ The prototype runs on simulated data.
 | MESS and SHAPE scoring against located sites, with a choice of covariates | Sequential "next best" selection |
 | Work list by location with record count and month-and-year span | Re-locating a flagged site |
 | Click a cell, drag a point, or mark several cells (even split or manual percentages) | Habitat restriction of candidate cells |
-| Scoring of narrowed records over their marked cells | Facilities that are only a point and a radius (they need converting to polygons first) |
-| Polygons converted to weighted candidate cells; overlapping units; automatic placement of single-cell units | |
+| Scoring of narrowed records over their marked cells | A density kernel instead of an even spread within a catchment (see DECISIONS.md, 6f) |
+| Polygons, and points with a radius, converted to weighted candidate cells; overlapping units; automatic placement of single-cell units | |
 | Unmatched or ambiguous names reported, never guessed | |
 | A local check of real inputs that reports counts only | |
 | Located sites shown to entomologists, flagging, modeller review | Multi-user storage |

@@ -113,10 +113,10 @@ chk(fails(check_candidates(good[, c("unit_id", "cell_id")], gu, mask)), "a missi
 dir <- tempfile(); dir.create(dir)
 rep <- write_candidate_files(list(list(polygons = layer(c("tiny", "wide"), list(sq(0.2,0.8,0.2,0.8), sq(0.5,2.5,0,1))),
                                        id_col = "id", name_col = "nm", prefix = "p")), mask, dir)
-chk(all(file.exists(file.path(dir, c("candidates.csv", "units.csv", "admin.gpkg")))), "all three files are written")
+chk(all(file.exists(file.path(dir, c("candidates.csv", "units.csv", "location_units.gpkg")))), "all three files are written")
 back <- read.csv(file.path(dir, "candidates.csv"), colClasses = c(unit_id = "character"))
 chk(isTRUE(check_candidates(back, read.csv(file.path(dir, "units.csv"), colClasses = c(unit_id = "character")), mask)), "written files pass the check")
-out <- st_read(file.path(dir, "admin.gpkg"), quiet = TRUE)
+out <- st_read(file.path(dir, "location_units.gpkg"), quiet = TRUE)
 chk(setequal(out$unit_id, c("p:tiny", "p:wide")) && all(c("unit_name", "layer") %in% names(out)), "outlines carry unit_id for the map")
 
 cat("All candidate tests passed\n")

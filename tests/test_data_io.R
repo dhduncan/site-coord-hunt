@@ -122,7 +122,7 @@ chk(nrow(reference_xy(st0, character(0), TRUE)) == n_ref0, "no flags, nothing ex
 
 # records that arrive with names (no ids) are matched to units; problems are reported, never guessed
 dn <- tempfile(); dir.create(dn)
-invisible(file.copy(file.path("data", c("covariates.tif", "candidates.csv", "admin.gpkg")), dn))
+invisible(file.copy(file.path("data", c("covariates.tif", "candidates.csv", "location_units.gpkg")), dn))
 named <- inp$records[, c("record_id", "lon", "lat", "n_specimens", "date")]
 named$admin_name <- inp$units$unit_name[match(inp$records$unit_id, inp$units$unit_id)]
 named$admin_name[named$record_id == "R050"] <- "Nowhere"                  # matches no unit

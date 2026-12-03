@@ -1,6 +1,6 @@
 # Run from repo root: Rscript tests/test_check_inputs.R
 suppressPackageStartupMessages({library(terra); library(sf)})
-for (f in c("dates", "scoring", "candidates", "data_io", "check_inputs")) source(file.path("R", paste0(f, ".R")))
+for (f in c("dates", "scoring", "candidates", "prepare_data", "data_io", "check_inputs")) source(file.path("R", paste0(f, ".R")))
 chk <- function(cond, msg) if (!isTRUE(cond)) stop(msg, call. = FALSE)
 
 # ---- helpers ------------------------------------------------------------------
@@ -14,7 +14,7 @@ mkdir <- function(records = NULL, covs = NULL) {
 }
 # The simulated polygon layers, split into two files.
 pdir <- tempfile(); dir.create(pdir)
-outl <- st_read("data/admin.gpkg", quiet = TRUE)
+outl <- st_read("data/location_units.gpkg", quiet = TRUE)
 for (ly in c("parish", "facility")) st_write(outl[outl$layer == ly, ], file.path(pdir, paste0(ly, ".gpkg")), quiet = TRUE)
 polys <- list(list(file = file.path(pdir, "parish.gpkg"),   id_col = "unit_id", name_col = "unit_name", prefix = ""),
               list(file = file.path(pdir, "facility.gpkg"), id_col = "unit_id", name_col = "unit_name", prefix = ""))

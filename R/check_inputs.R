@@ -128,7 +128,7 @@ check_layers <- function(r, layers_dir, covs) {
 
 # ---- polygon layers ------------------------------------------------------------
 
-#' `layers`: list of list(file, id_col, name_col, prefix), as in data-raw/build_candidates.R.
+#' `layers`: list of list(file, id_col, name_col, prefix), as in data-raw/build_candidates.R (polygons, or points with a radius).
 #' Returns the combined conversion (candidates, units, report) or NULL.
 check_polygons <- function(r, layers, covs) {
   rp_head(r, "Polygon layers (approximate locations)")
@@ -137,8 +137,9 @@ check_polygons <- function(r, layers, covs) {
     l <- layers[[i]]; tag <- paste0("layer ", i, " (", basename(l$file), ")")
     if (!file.exists(l$file)) { rp_problem(r, tag, ": file not found"); next }
     rp_try(r, tag, {
-      p <- sf::st_read(l$file, quiet = TRUE)
-      rp_line(r, tag, ": ", rp_n(r, nrow(p)), " polygons")
+      if (is.null(l$name_col)) l$name_col <- l$id_col
+      p <- read_location_layer(l)           # points with a radius come back as discs
+      rp_line(r, tag, ": ", rp_n(r, nrow(p)), " locations")
       ok <- TRUE
       if (crs_missing(p)) { rp_problem(r, tag, " has no coordinate system"); ok <- FALSE }
       if (!(l$id_col %in% names(p))) { rp_problem(r, tag, " has no id column '", l$id_col, "'"); ok <- FALSE }

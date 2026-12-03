@@ -11,7 +11,7 @@
 # Edit the settings, run, and review the report. The check does not change any file.
 
 suppressPackageStartupMessages({library(terra); library(sf)})
-for (f in c("dates", "scoring", "candidates", "data_io", "check_inputs")) source(file.path("R", paste0(f, ".R")))
+for (f in c("dates", "scoring", "candidates", "prepare_data", "data_io", "check_inputs")) source(file.path("R", paste0(f, ".R")))
 
 # ---- settings -----------------------------------------------------------------------
 data_dir  <- "path/to/your/data"       # folder with covariates.tif and records.csv (outside the repo)
