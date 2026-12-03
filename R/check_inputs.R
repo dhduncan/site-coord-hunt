@@ -138,7 +138,7 @@ check_polygons <- function(r, layers, covs) {
     if (!file.exists(l$file)) { rp_problem(r, tag, ": file not found"); next }
     rp_try(r, tag, {
       if (is.null(l$name_col)) l$name_col <- l$id_col
-      p <- read_location_layer(l)           # points with a radius come back as discs
+      p <- read_location_layer(l, require_crs = FALSE)   # points with a radius come back as discs
       rp_line(r, tag, ": ", rp_n(r, nrow(p)), " locations")
       ok <- TRUE
       if (crs_missing(p)) { rp_problem(r, tag, " has no coordinate system"); ok <- FALSE }
