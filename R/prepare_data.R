@@ -33,8 +33,9 @@ disc_around <- function(lon, lat, r_m) {
 
 #' Read one layer of approximate locations and return it as an sf layer of polygons.
 #' Points (from a vector file or a csv) are turned into discs using their size.
-#' See the top of this file for the settings in `spec`.
-read_location_layer <- function(spec) {
+#' See the top of this file for the settings in `spec`. `require_crs = FALSE` lets a polygon layer
+#' with no coordinate system through, so a caller (check_inputs) can report it; points always need one.
+read_location_layer <- function(spec, require_crs = TRUE) {
   f <- spec$file
   if (is.null(f) || !file.exists(f)) stop("Layer file not found: ", if (is.null(f)) "(no file given)" else f, call. = FALSE)
   if (is.null(spec$id_col)) stop("Every layer needs an `id_col`: the column that identifies each location.", call. = FALSE)
@@ -61,11 +62,12 @@ read_location_layer <- function(spec) {
     miss <- setdiff(c(id_col, name_col), names(x))
     if (length(miss)) stop(tag, " has no column(s): ", toString(miss), call. = FALSE)
   }
-  if (crs_missing(x)) stop(tag, " has no coordinate system; set it before using the layer.", call. = FALSE)
 
   gt <- as.character(sf::st_geometry_type(x))
   is_pt <- gt == "POINT"
   is_poly <- gt %in% c("POLYGON", "MULTIPOLYGON")
+  if (crs_missing(x) && (require_crs || any(is_pt)))
+    stop(tag, " has no coordinate system; set it before using the layer.", call. = FALSE)
   if (!all(is_pt | is_poly))
     stop(tag, " has geometry other than points and polygons (", toString(unique(gt[!(is_pt | is_poly)])), ").", call. = FALSE)
   if (any(is_pt) && any(is_poly))

@@ -52,6 +52,12 @@ pf <- file.path(dir, "parishes.gpkg"); st_write(pg, pf, quiet = TRUE)
 p <- read_location_layer(list(file = pf, id_col = "P"))
 chk(nrow(p) == 1 && all(st_is_valid(p)), "a polygon layer is read as it is, and name_col defaults to id_col")
 
+# ---- a missing coordinate system: refused, unless the caller asks to see it ------------------
+nc <- st_sf(P = "p1", geometry = st_sfc(st_polygon(list(rbind(c(0, 0), c(1, 0), c(1, 1), c(0, 1), c(0, 0))))))
+ncf <- file.path(dir, "nocrs.shp"); suppressWarnings(st_write(nc, ncf, quiet = TRUE))
+chk(fails(read_location_layer(list(file = ncf, id_col = "P")), "no coordinate system"), "a polygon layer with no CRS is refused by default")
+chk(nrow(read_location_layer(list(file = ncf, id_col = "P"), require_crs = FALSE)) == 1, "...but can be read, so check_inputs can report it")
+
 # ---- clear errors for bad settings -------------------------------------------------------
 chk(fails(read_location_layer(list(file = ff, id_col = "FAC_ID")), "needs a size"), "points without a size are refused")
 chk(fails(read_location_layer(list(file = ff, id_col = "FAC_ID", radius = 1, radius_col = "KM")), "not both"), "radius and radius_col together are refused")
