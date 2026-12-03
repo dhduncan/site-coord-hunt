@@ -13,7 +13,7 @@ FLAG_COLS <- c("action", "record_id", "user", "timestamp", "note")
 #'   candidates.csv  unit_id, cell_id, weight   (built by data-raw/build_candidates.R)
 #'   units.csv       unit_id, unit_name, layer, n_cells, mask_share
 #'   records.csv     record_id, unit_id (or admin_name), lon, lat, n_specimens, date
-#'   admin.gpkg      unit outlines for the map, with a unit_id column (optional)
+#'   location_units.gpkg      unit outlines for the map, with a unit_id column (optional)
 load_inputs <- function(dir = "data") {
   need <- c("covariates.tif", "candidates.csv", "units.csv", "records.csv")
   missing <- need[!file.exists(file.path(dir, need))]
@@ -36,10 +36,13 @@ load_inputs <- function(dir = "data") {
   records <- assigned$records
   records$unit_name <- units$unit_name[match(records$unit_id, units$unit_id)]
   admin <- NULL
-  if (file.exists(file.path(dir, "admin.gpkg"))) {
-    admin <- sf::st_read(file.path(dir, "admin.gpkg"), quiet = TRUE)
+  if (!file.exists(file.path(dir, "location_units.gpkg")) && file.exists(file.path(dir, "admin.gpkg")))
+    warning("Found admin.gpkg but no location_units.gpkg: the file was renamed, so unit outlines will not be drawn. ",
+            "Rename it, or rebuild with prepare_data().", call. = FALSE)
+  if (file.exists(file.path(dir, "location_units.gpkg"))) {
+    admin <- sf::st_read(file.path(dir, "location_units.gpkg"), quiet = TRUE)
     if (!("unit_id" %in% names(admin))) {
-      warning("admin.gpkg has no unit_id column; unit outlines will not be drawn.", call. = FALSE)
+      warning("location_units.gpkg has no unit_id column; unit outlines will not be drawn.", call. = FALSE)
       admin <- NULL
     }
   }

@@ -203,9 +203,12 @@ Corrections are never written over the original data; see the next section.
 
 ## Converting polygons to cells
 
-Approximate locations arrive as polygons. The model works on the raster mask, so each
+Approximate locations arrive as polygons, or as points with a size (a facility and its
+catchment radius, a village and a nominal radius). A point becomes a disc of that radius,
+round on the ground (built in a projection centred on the point), and from there is treated
+as a polygon. The model works on the raster mask, so each
 unit is converted once to its candidate cells (`data-raw/build_candidates.R`, using
-`R/candidates.R`). The rules, all visible in the output:
+`R/prepare_data.R` and `R/candidates.R`). The rules, all visible in the output:
 
 - **Weight = the share of the polygon's area that falls in the cell.** This assumes the
   true location is equally likely anywhere within the polygon (uniform; ignoring
@@ -237,13 +240,13 @@ database later.
   extent of the project, and every resource is masked and aligned to it, so cell IDs
   are stable and can be stored and used directly.
 - `candidates.csv`: `unit_id`, `cell_id`, `weight`. Which mask cells each unit could be
-  in, and how likely each is. Built from the polygon layers by
-  `data-raw/build_candidates.R`. The app refuses a table that does not fit the mask
+  in, and how likely each is. Built from the location layers by
+  `data-raw/build_candidates.R` (`prepare_data()` in `R/prepare_data.R`). The app refuses a table that does not fit the mask
   (cell IDs outside the raster, cells outside the mask, weights that do not sum to 1
   for a unit, a unit missing from `units.csv`).
 - `units.csv`: `unit_id`, `unit_name`, `layer`, `n_cells`, `mask_share` (the share of
   the polygon inside the mask).
-- `admin.gpkg`: the unit outlines, with a `unit_id` column, for drawing on the map
+- `location_units.gpkg`: the unit outlines, with a `unit_id` column, for drawing on the map
   only. Nothing is scored from it.
 - `records.csv`: one row per record.
 
@@ -295,8 +298,9 @@ missing).
 ## Open questions
 
 1. Real names may match the polygon layers imperfectly. Unmatched and ambiguous names
-   are now reported, but facilities that exist only as a point (with a catchment
-   radius) still need converting to polygons, for example by buffering.
+   are reported, never guessed. Points with a radius are converted to discs, with the
+   weight spread evenly over the disc; whether a density kernel (more weight near the
+   point) would be better is open (DECISIONS.md, 6f).
 2. Should novelty be computed against all covariates in the model, or a chosen subset?
 3. Do records from the same unit and date describe one site, or several?
 4. What is an acceptable georeferencing precision (cell centre vs. point), and does
