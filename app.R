@@ -16,6 +16,7 @@ suppressPackageStartupMessages({
 source("R/dates.R")
 source("R/scoring.R")
 source("R/candidates.R")
+source("R/spotlight.R")
 source("R/data_io.R")
 
 DATA_DIR <- getOption("sch.data_dir", "data")
@@ -80,6 +81,7 @@ fit_on_show <- sprintf(
 
 base_map <- function() {
   leaflet() |>
+    addMapPane("wash", zIndex = 350) |>
     addProviderTiles("CartoDB.Positron", group = "Map") |>
     addProviderTiles("Esri.WorldImagery", group = "Satellite") |>
     addLayersControl(baseGroups = c("Map", "Satellite")) |>
@@ -150,12 +152,44 @@ draw_sites <- function(proxy, r, flagged, radius = 4) {
   proxy
 }
 
+# ---- spotlight on the chosen location -----------------------------------------
+
+# When an entomologist picks a location in the list, the map zooms to it. To make clear
+# what it zoomed to: everything outside the location is dimmed (a translucent wash with
+# the location cut out), a label names it, and its outline pulses for about three
+# seconds. The wash is drawn below the grid, outlines and sites, so they stay sharp.
+# All of it is geometry and a name: nothing about value. Set the option
+# `sch.spotlight_opacity` to 0 to turn the wash and label off.
+SPOTLIGHT_OPACITY <- getOption("sch.spotlight_opacity", 0.35)
+
+spotlight_css <- tags$head(tags$style(HTML("
+  /* the outline of a newly chosen location pulses for about three seconds, then fades */
+  @keyframes unitPulse {
+    0%, 100% { stroke-opacity: 1; stroke-width: 8px; }
+    50% { stroke-opacity: 0.3; stroke-width: 3px; }
+  }
+  @keyframes unitPulseOut { to { stroke-opacity: 0; } }
+  .unit-pulse {
+    animation: unitPulse 0.7s ease-in-out 0.35s 4, unitPulseOut 0.3s linear 3.15s forwards;
+  }
+  /* people who ask their system for less motion get the wash and the label only */
+  @media (prefers-reduced-motion: reduce) {
+    .unit-pulse { animation: none; stroke-opacity: 0; }
+  }
+  .leaflet-tooltip.unit-label {
+    background: #d95f02; color: #fff; border: 0; font-weight: 600; font-size: 14px;
+    padding: 3px 9px; border-radius: 4px; box-shadow: 0 1px 4px rgba(0, 0, 0, 0.4);
+  }
+  .leaflet-tooltip-top.unit-label:before { border-top-color: #d95f02; }
+")))
+
 # ---- UI ---------------------------------------------------------------------
 
 ui <- navbarPage(
   "Surveillance site geo-location priorities",
   id = "role",
   selected = "ento",
+  header = spotlight_css,
 
   tabPanel(
     "Entomologist / Field agent",
@@ -467,7 +501,13 @@ server <- function(input, output, session) {
     b <- unit_bbox(u)
     req(b)
     leafletProxy("map_e") |>
-      fitBounds(b[["xmin"]], b[["ymin"]], b[["xmax"]], b[["ymax"]])
+      fitBounds(
+        b[["xmin"]],
+        b[["ymin"]],
+        b[["xmax"]],
+        b[["ymax"]],
+        options = list(paddingTopLeft = c(20, 55), paddingBottomRight = c(20, 20))
+      )
   })
 
   output$mode_help_e <- renderUI(helpText(switch(
@@ -655,6 +695,86 @@ server <- function(input, output, session) {
           weight = 1,
           fillOpacity = 0.05,
           options = pathOptions(interactive = FALSE)
+        )
+    }
+  })
+
+  # The wash and label follow the chosen location. Going through a reactiveVal means
+  # they are redrawn only when the location changes, not after every save or flag.
+  spotlight_unit <- reactiveVal(NULL)
+  observe({
+    u <- unit_now()
+    if (!identical(u, spotlight_unit())) spotlight_unit(u)
+  })
+  observe({
+    u <- spotlight_unit()
+    p <- leafletProxy("map_e") |>
+      clearGroup("wash") |>
+      clearGroup("unit_label")
+    if (is.null(u) || SPOTLIGHT_OPACITY <= 0) return()
+    g <- spotlight_geometry(u, admin, unit_cells(u), cell_size)
+    b <- unit_bbox(u)
+    if (!is.null(g)) {
+      p <- p |>
+        addPolygons(
+          data = g,
+          group = "wash",
+          stroke = FALSE,
+          fillColor = "#000000",
+          fillOpacity = SPOTLIGHT_OPACITY,
+          options = pathOptions(pane = "wash", interactive = FALSE)
+        )
+    }
+    if (!is.null(b)) {
+      # a text-only label above the top edge (no marker, so it cannot read as a point)
+      p |>
+        addLabelOnlyMarkers(
+          lng = mean(c(b[["xmin"]], b[["xmax"]])),
+          lat = b[["ymax"]],
+          label = units_tbl$unit_name[match(u, units_tbl$unit_id)],
+          group = "unit_label",
+          labelOptions = labelOptions(
+            noHide = TRUE,
+            direction = "top",
+            className = "unit-label"
+          )
+        )
+    }
+  })
+
+  # The outline of a newly chosen location pulses for about three seconds (see the CSS).
+  # Keyed on current_unit(), so it replays only when the user picks a different location.
+  observeEvent(current_unit(), {
+    u <- current_unit()
+    req(u)
+    p <- leafletProxy("map_e") |> clearGroup("pulse")
+    pulse <- pathOptions(className = "unit-pulse", interactive = FALSE)
+    if (!is.null(admin) && any(admin$unit_id == u)) {
+      p |>
+        addPolygons(
+          data = admin[admin$unit_id == u, ],
+          group = "pulse",
+          fill = FALSE,
+          color = "#ffb000",
+          weight = 3,
+          opacity = 1,
+          options = pulse
+        )
+    } else {
+      b <- unit_bbox(u)
+      req(b)
+      p |>
+        addRectangles(
+          b[["xmin"]],
+          b[["ymin"]],
+          b[["xmax"]],
+          b[["ymax"]],
+          group = "pulse",
+          fill = FALSE,
+          color = "#ffb000",
+          weight = 3,
+          opacity = 1,
+          options = pulse
         )
     }
   })

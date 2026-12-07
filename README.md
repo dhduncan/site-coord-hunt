@@ -115,6 +115,7 @@ Rscript tests/test_candidates.R
 Rscript tests/test_prepare_data.R
 Rscript tests/test_scoring.R
 Rscript tests/test_data_io.R
+Rscript tests/test_spotlight.R
 ```
 
 ## Status
@@ -131,6 +132,7 @@ The prototype runs on simulated data.
 | Polygons, and points with a radius, converted to weighted candidate cells; overlapping units; automatic placement of single-cell units | |
 | Unmatched or ambiguous names reported, never guessed | |
 | A local check of real inputs that reports counts only | |
+| The chosen location is spotlighted on the entomologist's map (surroundings dimmed, a name label, a brief pulse) | |
 | Located sites shown to entomologists, flagging, modeller review | Multi-user storage |
 | Append-only corrections and flags logs; recompute after each save | |
 | Simulated data (with dates) and tests | |
