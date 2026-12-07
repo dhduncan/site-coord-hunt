@@ -69,6 +69,16 @@ chk(fails(read_location_layer(list(file = file.path(dir, "nope.gpkg"), id_col = 
 chk(fails(read_location_layer(modifyList(spec_v, list(lat_col = "latitude"))), "latitude"), "a missing lat column is named")
 bad <- file.path(dir, "bad.csv"); write.csv(data.frame(village_id = "x", lon = "abc", lat = 1), bad, row.names = FALSE)
 chk(fails(read_location_layer(list(file = bad, id_col = "village_id", radius = 1)), "non-numeric"), "non-numeric coordinates are refused")
+# problems with a layer are classed errors that carry a version safe to share (no counts or values)
+cond <- tryCatch(read_location_layer(list(file = bad, id_col = "village_id", radius = 1)), error = function(e) e)
+chk(inherits(cond, "layer_error"), "layer problems are classed errors")
+chk(grepl("1 row", conditionMessage(cond)), "the full message keeps the count, for the person running prepare_data()")
+chk(!grepl("[0-9]", cond$safe_message) && grepl("some rows", cond$safe_message), "the safe message has no count")
+cond <- tryCatch(read_location_layer(list(file = ff, id_col = "FAC_ID", radius = -1)), error = function(e) e)
+chk(inherits(cond, "layer_error") && grepl("some points", cond$safe_message) && !grepl("[0-9]", sub(basename(ff), "", cond$safe_message, fixed = TRUE)),
+    "the radius message likewise")
+chk(!inherits(tryCatch(st_read(file.path(dir, "bad.csv"), quiet = TRUE, query = "bad"), error = function(e) e), "layer_error"),
+    "(errors from elsewhere are not classed, so the check withholds them)")
 mixed <- st_sf(id = c("a", "b"), geometry = st_sfc(st_point(c(30.1, 0.1)), pg$geometry[[1]], crs = 4326))
 mf <- file.path(dir, "mixed.gpkg"); st_write(mixed, mf, quiet = TRUE)
 chk(fails(read_location_layer(list(file = mf, id_col = "id", radius = 1)), "mixes points and polygons"), "mixed geometry is refused")

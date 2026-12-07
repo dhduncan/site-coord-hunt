@@ -130,6 +130,40 @@ for (f in c(nf, ng)) {
 chk(any(grepl("file not found", run("data", polygons = list(list(file = "nope.gpkg", id_col = "a", name_col = "b")))$r$problems)), "a missing polygon file is a problem")
 chk(any(grepl("no id column", run("data", polygons = list(list(file = polys[[1]]$file, id_col = "missing", name_col = "unit_name", prefix = "")))$r$problems)),
     "a missing id column is a problem")
+# every kind of structural problem with a layer is named, not reduced to "could not be checked"
+layer <- function(...) run("data", polygons = list(list(prefix = "", ...)))
+lf <- function(x, name) { f <- file.path(pdir, name); suppressWarnings(st_write(x, f, quiet = TRUE, delete_dsn = TRUE)); f }
+nm <- layer(file = polys[[1]]$file, id_col = "unit_id", name_col = "nope")
+chk(any(grepl("has no name column 'nope'", nm$r$problems)) && !has(nm, "could not be checked"), "a missing name column is named")
+chk(!any(leak(nm)), "...and leaks nothing")
+lines <- st_sf(unit_id = "zzline1", unit_name = "L", geometry = st_sfc(st_linestring(rbind(c(30, -1), c(31, -1))), crs = 4326))
+ln <- layer(file = lf(lines, "lines.gpkg"), id_col = "unit_id", name_col = "unit_name")
+chk(any(grepl("geometry other than points and polygons \\(LINESTRING\\)", ln$r$problems)) && !has(ln, "could not be checked"), "a layer of lines is named")
+mixed <- st_sf(unit_id = c("zzmix1", "zzmix2"), unit_name = c("A", "B"),
+               geometry = st_sfc(st_point(c(31, -1)), st_polygon(list(rbind(c(30, -2), c(31, -2), c(31, -1), c(30, -2)))), crs = 4326))
+mx <- layer(file = lf(mixed, "mixed.gpkg"), id_col = "unit_id", name_col = "unit_name")
+chk(any(grepl("mixes points and polygons", mx$r$problems)) && !has(mx, "could not be checked"), "mixed points and polygons are named")
+pts <- st_sf(unit_id = c("zzpt1", "zzpt2"), unit_name = c("P1", "P2"), geometry = st_sfc(st_point(c(31, -1)), st_point(c(31.5, -1.5)), crs = 4326))
+pf <- lf(pts, "points.gpkg")
+chk(any(grepl("is a layer of points, so it needs a size", layer(file = pf, id_col = "unit_id", name_col = "unit_name")$r$problems)), "points without a size are named")
+okp <- layer(file = pf, id_col = "unit_id", name_col = "unit_name", radius = 5, radius_unit = "km")
+chk(length(okp$r$problems) == 0, paste("points with a radius are accepted:", toString(okp$r$problems)))
+chk(!has(ln, "zzline1") && !has(mx, "zzmix") && !has(okp, "zzpt") && !has(nm, "zz"), "layer ids are never shown")
+# counts taken from the data are not shown: the safe message says "some", the exact count stays out of the report
+csv <- file.path(pdir, "villages.csv")
+write.csv(data.frame(id = sprintf("zzvil%02d", 1:10), name = "n", lon = c(rep("oops", 7), 31, 31.5, 32), lat = -1), csv, row.names = FALSE)
+cv <- layer(file = csv, id_col = "id", name_col = "name", radius = 1)
+chk(any(grepl("some rows have a missing or non-numeric lon/lat", cv$r$problems)), "bad coordinates in a point file are reported")
+chk(!has(cv, "7 row") && !has(cv, "oops") && !has(cv, "zzvil"), "...without the count, the values or the ids")
+write.csv(data.frame(id = sprintf("zzvil%02d", 1:10), name = "n", lon = 31, lat = -1, km = c(rep(NA, 6), 1, 1, 1, 1)), csv, row.names = FALSE)
+cr <- layer(file = csv, id_col = "id", name_col = "name", radius_col = "km")
+chk(any(grepl("some points have a missing, zero or negative radius", cr$r$problems)) && !has(cr, "6 point"), "bad radii are reported without the count")
+# an error that is not about the layer's structure is still withheld, and its text (a path) stays out
+corrupt <- file.path(pdir, "corrupt.gpkg"); writeLines("this is not a database", corrupt)
+cx <- layer(file = corrupt, id_col = "unit_id", name_col = "unit_name")
+chk(has(cx, "could not be checked") && has(cx, "corrupt.gpkg"), "an unreadable layer is reported by file name")
+chk(!grepl(pdir, cx$text, fixed = TRUE) && !has(cx, "Cannot open|not recognized|supported file format"), "...without the error text or the path")
+chk(!any(leak(ln)) && !any(leak(mx)) && !any(leak(cv)) && !any(leak(cr)) && !any(leak(cx)), "none of these reports leaks a record id, unit name or coordinate")
 # a polygon outside the mask: reported as a unit with no cells, and no ids shown
 far <- outl[outl$layer == "parish", ][1, ]; far$unit_id <- "zzfar9"
 st_geometry(far) <- st_sfc(st_polygon(list(rbind(c(10, 10), c(11, 10), c(11, 11), c(10, 11), c(10, 10)))), crs = 4326)
