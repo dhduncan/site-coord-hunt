@@ -139,8 +139,16 @@ helps recall:
 - the **time span** of those records as month and year, e.g. "Mar 2018 to Nov
   2021" ("undated" where there is no date, and year only where only a year is known)
 
-The location's outline and the cells it could be in are shown (geometry only, with no
-scores), the model grid is drawn for the cells in view (zoom in to see it on a large
+The location chosen in the list is made unmistakable on the map. Zooming to it is not
+enough, because it does not say what the map has zoomed to. So everything outside it is
+dimmed (a translucent wash with the location cut out, drawn below the grid, outlines and
+sites so they stay sharp), a label above its top edge names it, and its outline pulses
+for about three seconds. The label is text only, never a marker, so it cannot read as a
+point. The pulse is four slow cycles, well inside the limit for flashing content, and is
+switched off for anyone whose system asks for reduced motion. The wash and label follow the
+chosen location, so saving or flagging does not redraw them or replay the pulse. All of it
+is geometry and a name: nothing about value. The location's outline and the cells it could
+be in are shown (geometry only, with no scores), the model grid is drawn for the cells in view (zoom in to see it on a large
 study area), and so are the sites
 that are already located (an exact point is drawn as a dot, a site known only to its
 cell as that cell's square, so the map shows what was recorded). Showing located sites helps recall, and the hope is that
