@@ -31,7 +31,11 @@ rp_pct <- function(r, n, total) {
 }
 #' Run a check; if it fails, say so without the error text (which could hold ids or names).
 rp_try <- function(r, what, expr) {
-  tryCatch(expr, error = function(e) {
+  tryCatch(expr, layer_error = function(e) {
+    # A problem with the layer's structure or settings, written to be safe to share
+    # (see layer_error() in R/prepare_data.R).
+    rp_problem(r, e$safe_message)
+  }, error = function(e) {
     rp_problem(r, what, " could not be checked",
                if (r$details) paste0(": ", conditionMessage(e)) else " (run with details = TRUE locally to see why)")
   })
@@ -142,8 +146,6 @@ check_polygons <- function(r, layers, covs) {
       rp_line(r, tag, ": ", rp_n(r, nrow(p)), " locations")
       ok <- TRUE
       if (crs_missing(p)) { rp_problem(r, tag, " has no coordinate system"); ok <- FALSE }
-      if (!(l$id_col %in% names(p))) { rp_problem(r, tag, " has no id column '", l$id_col, "'"); ok <- FALSE }
-      if (!(l$name_col %in% names(p))) { rp_problem(r, tag, " has no name column '", l$name_col, "'"); ok <- FALSE }
       if (ok) {
         id <- as.character(p[[l$id_col]])
         if (anyNA(id) || any(!nzchar(id))) { rp_problem(r, tag, ": ", rp_n(r, sum(is.na(id) | !nzchar(id))), " polygons have no id"); ok <- FALSE }

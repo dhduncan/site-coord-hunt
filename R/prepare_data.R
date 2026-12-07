@@ -35,10 +35,25 @@ disc_around <- function(lon, lat, r_m) {
 #' Points (from a vector file or a csv) are turned into discs using their size.
 #' See the top of this file for the settings in `spec`. `require_crs = FALSE` lets a polygon layer
 #' with no coordinate system through, so a caller (check_inputs) can report it; points always need one.
+# An error about a layer's structure or settings (a column that is missing, a geometry type
+# that is not supported). `safe_message` is the version that holds only what comes from the
+# user's own settings and the layer's structure (a file name, a column name, a geometry type),
+# never a value or a count taken from the data. `check_inputs()` shows `safe_message` and
+# withholds every other error, so a report that is shared cannot carry a data value. Direct
+# callers see the full message.
+layer_error <- function(..., safe = NULL) {
+  msg <- paste0(...)
+  structure(
+    class = c("layer_error", "error", "condition"),
+    list(message = msg, call = NULL, safe_message = if (is.null(safe)) msg else safe)
+  )
+}
+
 read_location_layer <- function(spec, require_crs = TRUE) {
   f <- spec$file
-  if (is.null(f) || !file.exists(f)) stop("Layer file not found: ", if (is.null(f)) "(no file given)" else f, call. = FALSE)
-  if (is.null(spec$id_col)) stop("Every layer needs an `id_col`: the column that identifies each location.", call. = FALSE)
+  if (is.null(f) || !file.exists(f))
+    stop(layer_error("Layer file not found: ", if (is.null(f)) "(no file given)" else f, safe = "A layer file was not found."))
+  if (is.null(spec$id_col)) stop(layer_error("Every layer needs an `id_col`: the column that identifies each location."))
   id_col <- spec$id_col
   name_col <- if (is.null(spec$name_col)) id_col else spec$name_col
   tag <- basename(f)
@@ -48,44 +63,47 @@ read_location_layer <- function(spec, require_crs = TRUE) {
     lat_col <- if (is.null(spec[["lat_col"]])) "lat" else spec[["lat_col"]]
     hdr <- names(utils::read.csv(f, nrows = 0, check.names = FALSE))
     miss <- setdiff(c(id_col, name_col, lon_col, lat_col), hdr)
-    if (length(miss)) stop(tag, " has no column(s): ", toString(miss),
-                           ". Set `lon_col` and `lat_col` if they are named differently.", call. = FALSE)
+    if (length(miss)) stop(layer_error(tag, " has no column(s): ", toString(miss),
+                                       ". Set `lon_col` and `lat_col` if they are named differently."))
     keys <- unique(c(id_col, name_col))
     cls <- setNames(rep("character", length(keys)), keys)
     tab <- utils::read.csv(f, stringsAsFactors = FALSE, colClasses = cls, check.names = FALSE)
     xy <- suppressWarnings(cbind(as.numeric(tab[[lon_col]]), as.numeric(tab[[lat_col]])))
     bad <- is.na(xy[, 1]) | is.na(xy[, 2])
-    if (any(bad)) stop(tag, ": ", sum(bad), " row(s) have a missing or non-numeric ", lon_col, "/", lat_col, ".", call. = FALSE)
+    if (any(bad)) stop(layer_error(tag, ": ", sum(bad), " row(s) have a missing or non-numeric ", lon_col, "/", lat_col, ".",
+                                   safe = paste0(tag, ": some rows have a missing or non-numeric ", lon_col, "/", lat_col, ".")))
     x <- sf::st_as_sf(tab, coords = c(lon_col, lat_col), crs = if (is.null(spec[["crs"]])) 4326 else spec[["crs"]], remove = FALSE)
   } else {
     x <- sf::st_read(f, quiet = TRUE)
-    miss <- setdiff(c(id_col, name_col), names(x))
-    if (length(miss)) stop(tag, " has no column(s): ", toString(miss), call. = FALSE)
+    if (!(id_col %in% names(x))) stop(layer_error(tag, " has no id column '", id_col, "'."))
+    if (!(name_col %in% names(x))) stop(layer_error(tag, " has no name column '", name_col, "'."))
   }
 
   gt <- as.character(sf::st_geometry_type(x))
   is_pt <- gt == "POINT"
   is_poly <- gt %in% c("POLYGON", "MULTIPOLYGON")
   if (crs_missing(x) && (require_crs || any(is_pt)))
-    stop(tag, " has no coordinate system; set it before using the layer.", call. = FALSE)
+    stop(layer_error(tag, " has no coordinate system; set it before using the layer."))
   if (!all(is_pt | is_poly))
-    stop(tag, " has geometry other than points and polygons (", toString(unique(gt[!(is_pt | is_poly)])), ").", call. = FALSE)
+    stop(layer_error(tag, " has geometry other than points and polygons (", toString(unique(gt[!(is_pt | is_poly)])), ")."))
   if (any(is_pt) && any(is_poly))
-    stop(tag, " mixes points and polygons; put them in separate layers.", call. = FALSE)
+    stop(layer_error(tag, " mixes points and polygons; put them in separate layers."))
   if (all(is_poly)) return(x)
 
   # Points: need a size.
   if (!is.null(spec[["radius_col"]]) && !is.null(spec[["radius"]]))
-    stop(tag, ": give `radius_col` or `radius`, not both.", call. = FALSE)
+    stop(layer_error(tag, ": give `radius_col` or `radius`, not both."))
   if (is.null(spec[["radius_col"]]) && is.null(spec[["radius"]]))
-    stop(tag, " is a layer of points, so it needs a size: `radius_col` (a column) or `radius` (one value for all).", call. = FALSE)
+    stop(layer_error(tag, " is a layer of points, so it needs a size: `radius_col` (a column) or `radius` (one value for all)."))
   r <- if (!is.null(spec[["radius_col"]])) {
-    if (!(spec[["radius_col"]] %in% names(x))) stop(tag, " has no column '", spec[["radius_col"]], "'.", call. = FALSE)
+    if (!(spec[["radius_col"]] %in% names(x))) stop(layer_error(tag, " has no column '", spec[["radius_col"]], "'."))
     suppressWarnings(as.numeric(x[[spec[["radius_col"]]]]))
   } else rep(as.numeric(spec[["radius"]]), nrow(x))
   unit <- if (is.null(spec[["radius_unit"]])) "m" else spec[["radius_unit"]]
-  if (!(unit %in% c("m", "km"))) stop("`radius_unit` must be \"m\" or \"km\".", call. = FALSE)
-  if (anyNA(r) || any(r <= 0)) stop(tag, ": ", sum(is.na(r) | r <= 0), " point(s) have a missing, zero or negative radius.", call. = FALSE)
+  if (!(unit %in% c("m", "km"))) stop(layer_error("`radius_unit` must be \"m\" or \"km\"."))
+  if (anyNA(r) || any(r <= 0))
+    stop(layer_error(tag, ": ", sum(is.na(r) | r <= 0), " point(s) have a missing, zero or negative radius.",
+                     safe = paste0(tag, ": some points have a missing, zero or negative radius.")))
   r_m <- if (unit == "km") r * 1000 else r
 
   ll <- sf::st_coordinates(sf::st_transform(sf::st_geometry(x), 4326))
