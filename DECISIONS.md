@@ -10,7 +10,7 @@ change), **working default** (accepted for now, easy to change), **open**.
 
 | # | Decision | Reason | Status |
 |---|---|---|---|
-| 1 | Value of a record = how much novel environmental space a precise location would add, relative to the sites already located at model resolution. | For an environmental-niche model, a site in conditions we already sample adds little; one in novel conditions constrains the response curves. | assumed; revisit if the model objective changes |
+| 1 | Value of a record = how much novel environmental space a precise location might add, relative to the sites already located at model resolution. | For an environmental-niche model, a site in conditions we already have in the training sample adds less information; one in novel conditions constrains the response curves. | assumed; revisit if the model objective changes |
 | 2 | The model mask is a raster file, and its cells are the grid. | It ties cells directly to the covariate stack. | decided |
 | 2a | The mask is fixed: the maximal extent of the project, with every resource masked and aligned to it. | Cell IDs are then stable, so they can be stored and used directly without checking for a changing grid. | decided |
 | 3 | Novelty is measured with MESS and SHAPE (Velazco et al.), shown side by side. SHAPE ranks; MESS < 0 flags "outside the observed range of at least one covariate". | MESS cannot see unusual combinations of covariates that are each in range; SHAPE can. | decided |
